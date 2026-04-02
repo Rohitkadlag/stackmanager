@@ -7,7 +7,7 @@ from app.db.models.order import Order, OrderLine, OrderLineGold, OrderLineDiamon
 from app.db.models.approval import ApprovalRule, Approval, ApprovalComment
 from app.db.models.pricing import PriceList, PriceListItem, DiscountRule
 from app.db.models.notification import Notification
-from app.db.models.audit import AuditLog, Comment
+from app.db.models.audit import AuditLog, Comment, PerformanceSnapshot
 
 __all__ = [
     "Tenant",
@@ -19,5 +19,5 @@ __all__ = [
     "ApprovalRule", "Approval", "ApprovalComment",
     "PriceList", "PriceListItem", "DiscountRule",
     "Notification",
-    "AuditLog", "Comment",
+    "AuditLog", "Comment", "PerformanceSnapshot",
 ]

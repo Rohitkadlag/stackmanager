@@ -18,4 +18,20 @@ export const pricingApi = {
     const res = await api.post('/pricing/discount-rules', data)
     return res.data
   },
+  updateDiscountRule: async (id: string, data: any): Promise<DiscountRule> => {
+    const res = await api.put(`/pricing/discount-rules/${id}`, data)
+    return res.data
+  },
+  deactivateDiscountRule: async (id: string): Promise<DiscountRule> => {
+    const res = await api.post(`/pricing/discount-rules/${id}/deactivate`)
+    return res.data
+  },
+  updatePriceList: async (id: string, data: any): Promise<PriceList> => {
+    const res = await api.put(`/pricing/price-lists/${id}`, data)
+    return res.data
+  },
+  deactivatePriceList: async (id: string): Promise<PriceList> => {
+    const res = await api.post(`/pricing/price-lists/${id}/deactivate`)
+    return res.data
+  },
 }

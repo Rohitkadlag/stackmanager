@@ -51,6 +51,7 @@ async def list_hunters(
             email=h.user.email if h.user else None,
             manager_id=h.manager_id,
             employee_code=h.employee_code,
+            base_city=h.base_city,
             specializations=h.specializations or [],
             max_active_leads=h.max_active_leads,
             is_available=h.is_available,

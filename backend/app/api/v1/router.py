@@ -11,6 +11,7 @@ from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.alerts import router as alerts_router
+from app.api.v1.audit import router as audit_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -26,3 +27,4 @@ api_router.include_router(dashboard_router)
 api_router.include_router(analytics_router)
 api_router.include_router(notifications_router)
 api_router.include_router(alerts_router)
+api_router.include_router(audit_router)

@@ -17,6 +17,8 @@ import {
   MapPin,
   TrendingUp,
   ChevronDown,
+  Shield,
+  Trophy,
 } from 'lucide-react'
 
 interface NavItem {
@@ -75,12 +77,14 @@ const navGroups: NavGroup[] = [
     items: [
       { label: 'Products', path: '/analytics/products', icon: <BarChart3 size={20} /> },
       { label: 'Territories', path: '/analytics/territories', icon: <MapPin size={20} /> },
+      { label: 'Hunters', path: '/analytics/hunters', icon: <Trophy size={20} /> },
     ],
   },
   {
-    title: 'Alerts',
+    title: 'Alerts & Logs',
     items: [
-      { label: 'Alerts', path: '/alerts', icon: <Bell size={20} /> },
+      { label: 'Alert Center', path: '/alerts', icon: <Bell size={20} /> },
+      { label: 'Audit Logs', path: '/audit-logs', icon: <Shield size={20} /> },
     ],
   },
 ]

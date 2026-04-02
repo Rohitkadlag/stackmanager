@@ -42,4 +42,8 @@ export const leadsApi = {
     const res = await api.post(`/leads/${id}/activities`, data)
     return res.data
   },
+  export: async (params: Record<string, any> = {}) => {
+    const res = await api.get('/leads/export', { params, responseType: 'blob' })
+    return res.data
+  },
 }

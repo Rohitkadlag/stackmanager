@@ -17,7 +17,9 @@ import PricingRules from '@/pages/pricing/PricingRules'
 import DiscountRules from '@/pages/pricing/DiscountRules'
 import ProductAnalytics from '@/pages/analytics/ProductAnalytics'
 import TerritoryAnalytics from '@/pages/analytics/TerritoryAnalytics'
+import HunterAnalytics from '@/pages/analytics/HunterAnalytics'
 import AlertCenter from '@/pages/alerts/AlertCenter'
+import AuditLogs from '@/pages/audit/AuditLogs'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -52,7 +54,9 @@ export default function App() {
         <Route path="pricing/discounts" element={<DiscountRules />} />
         <Route path="analytics/products" element={<ProductAnalytics />} />
         <Route path="analytics/territories" element={<TerritoryAnalytics />} />
+        <Route path="analytics/hunters" element={<HunterAnalytics />} />
         <Route path="alerts" element={<AlertCenter />} />
+        <Route path="audit-logs" element={<AuditLogs />} />
       </Route>
     </Routes>
   )

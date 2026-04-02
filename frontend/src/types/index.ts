@@ -36,11 +36,14 @@ export interface Lead {
   first_response_sla_deadline?: string
   first_responded_at?: string
   duplicate_flag: boolean
+  escalation_flag?: boolean
   notes?: string
   tags: string[]
   territory_id?: string
   store_id?: string
   customer_id?: string
+  next_action_date?: string
+  next_action_note?: string
   created_at: string
   updated_at: string
 }
@@ -52,6 +55,7 @@ export interface Hunter {
   email?: string
   manager_id?: string
   employee_code?: string
+  base_city?: string
   specializations: string[]
   max_active_leads: number
   is_available: boolean
@@ -197,6 +201,7 @@ export interface DiscountRule {
   effective_to?: string
   priority: number
   is_active: boolean
+  is_stackable?: boolean
   created_at: string
 }
 
@@ -218,4 +223,108 @@ export interface Alert {
   entity_type: string
   entity_id: string
   created_at: string
+}
+
+export interface AuditLogEntry {
+  id: string
+  user_id: string
+  action: string
+  entity_type: string
+  entity_id: string
+  old_values?: Record<string, any>
+  new_values?: Record<string, any>
+  created_at: string
+}
+
+export interface HunterAnalytics {
+  hunter_id: string
+  name: string
+  employee_code?: string
+  is_available: boolean
+  max_active_leads: number
+  total_leads: number
+  active_leads: number
+  won: number
+  lost: number
+  stale_leads: number
+  revenue: number
+  conversion_rate: number
+  stale_ratio: number
+}
+
+export interface DiscountAnalytics {
+  total_orders: number
+  discounted_orders: number
+  avg_discount_pct: number
+  total_discount_given: number
+  by_hunter: Array<{
+    hunter_id: string
+    orders: number
+    avg_discount_pct: number
+    total_discount: number
+  }>
+}
+
+export interface TerritoryDetails {
+  territory_id: string
+  name: string
+  region?: string
+  is_active: boolean
+  total_leads: number
+  won_leads: number
+  stale_leads: number
+  conversion_rate: number
+  revenue: number
+}
+
+export interface StoreDetails {
+  store_id: string
+  name: string
+  channel?: string
+  total_leads: number
+  won_leads: number
+  conversion_rate: number
+  revenue: number
+}
+
+export interface LeadFilters {
+  search?: string
+  stage?: string
+  priority?: string
+  hunter_id?: string
+  territory_id?: string
+  store_id?: string
+  source?: string
+  unassigned?: boolean
+  stale?: boolean
+  page?: number
+  page_size?: number
+}
+
+export interface OrderWithApproval extends Order {
+  hunter_name?: string
+  customer_name?: string
+  order_lines?: OrderLine[]
+  approval?: Approval
+}
+
+export interface OrderLine {
+  id: string
+  order_id: string
+  product_id?: string
+  product_name?: string
+  variant_id?: string
+  variant_sku?: string
+  quantity: number
+  unit_price: number
+  selling_price: number
+  discount_pct?: number
+  discount_amount?: number
+  gold_amount?: number
+  diamond_amount?: number
+  making_charges?: number
+  karat?: string
+  metal_type?: string
+  diamond_quality?: string
+  total_carats?: number
 }

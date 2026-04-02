@@ -48,6 +48,7 @@ class Hunter(Base, TenantMixin, TimestampMixin):
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), unique=True, nullable=False)
     manager_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("sales_managers.id"))
     employee_code: Mapped[str | None] = mapped_column(String(50))
+    base_city: Mapped[str | None] = mapped_column(String(100))
     specializations: Mapped[dict] = mapped_column(JSONB, default=list, server_default="[]")
     max_active_leads: Mapped[int] = mapped_column(Integer, default=50)
     is_available: Mapped[bool] = mapped_column(Boolean, default=True)

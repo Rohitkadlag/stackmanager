@@ -10,6 +10,7 @@ class HunterResponse(BaseModel):
     email: str | None = None
     manager_id: uuid.UUID | None = None
     employee_code: str | None = None
+    base_city: str | None = None
     specializations: list = []
     max_active_leads: int
     is_available: bool
@@ -45,5 +46,6 @@ class HunterCreateRequest(BaseModel):
     user_id: uuid.UUID
     manager_id: uuid.UUID | None = None
     employee_code: str | None = None
+    base_city: str | None = None
     specializations: list = []
     max_active_leads: int = 50

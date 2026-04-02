@@ -26,4 +26,16 @@ export const productsApi = {
     const res = await api.post('/products/categories', data)
     return res.data
   },
+  activate: async (id: string) => {
+    const res = await api.post(`/products/${id}/activate`)
+    return res.data
+  },
+  deactivate: async (id: string) => {
+    const res = await api.post(`/products/${id}/deactivate`)
+    return res.data
+  },
+  export: async (params: Record<string, any> = {}) => {
+    const res = await api.get('/products/export', { params, responseType: 'blob' })
+    return res.data
+  },
 }

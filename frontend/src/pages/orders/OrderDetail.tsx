@@ -1,18 +1,44 @@
+import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Package, User, CreditCard, FileText } from 'lucide-react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowLeft, Package, User, CreditCard, FileText,
+  CheckCircle2, XCircle, RotateCcw, ArrowUpRight, Clock, Percent,
+} from 'lucide-react'
 import { ordersApi } from '@/api/endpoints/orders'
+import { approvalsApi } from '@/api/endpoints/approvals'
 import StatusBadge from '@/components/shared/StatusBadge'
 import LoadingState from '@/components/shared/LoadingState'
-import { formatCurrency, formatDate, cn } from '@/lib/utils'
+import { formatCurrency, formatDate, timeAgo, cn } from '@/lib/utils'
 
 export default function OrderDetail() {
   const { id } = useParams<{ id: string }>()
+  const queryClient = useQueryClient()
+  const [approvalNotes, setApprovalNotes] = useState('')
+  const [showApprovalDialog, setShowApprovalDialog] = useState<string | null>(null)
 
   const { data: order, isLoading } = useQuery({
     queryKey: ['order', id],
     queryFn: () => ordersApi.get(id!),
     enabled: !!id,
+  })
+
+  const { data: approvalsData } = useQuery({
+    queryKey: ['order-approvals', id],
+    queryFn: () => approvalsApi.list({ entity_id: id }),
+    enabled: !!id,
+  })
+
+  const approvalMutation = useMutation({
+    mutationFn: ({ approvalId, action, notes }: { approvalId: string; action: string; notes: string }) =>
+      approvalsApi.action(approvalId, { action, notes }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['order', id] })
+      queryClient.invalidateQueries({ queryKey: ['order-approvals', id] })
+      queryClient.invalidateQueries({ queryKey: ['approvals'] })
+      setShowApprovalDialog(null)
+      setApprovalNotes('')
+    },
   })
 
   if (isLoading) return <LoadingState message="Loading order..." />
@@ -21,24 +47,62 @@ export default function OrderDetail() {
   const lines = order.lines ?? []
   const customer = order.customer
   const payments = order.payments ?? []
+  const orderApprovals: any[] = approvalsData?.items ?? []
+  const pendingApproval = orderApprovals.find((a: any) => a.status === 'pending')
+  const highDiscount = (order.discount_pct ?? 0) > 20
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex items-start gap-3">
         <Link to="/approvals" className="rounded-lg border border-gray-200 p-2 hover:bg-gray-50">
           <ArrowLeft className="h-4 w-4 text-gray-600" />
         </Link>
         <div className="flex-1">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-2xl font-bold text-gray-900">{order.order_number}</h1>
             <StatusBadge status={order.status} />
+            {highDiscount && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-medium text-orange-700">
+                <Percent className="h-3 w-3" /> High Discount ({(order.discount_pct ?? 0).toFixed(1)}%)
+              </span>
+            )}
           </div>
           <p className="mt-1 text-sm text-gray-500">
             {order.order_type} · Placed {formatDate(order.order_date)}
           </p>
         </div>
       </div>
+
+      {/* Pending Approval Banner */}
+      {pendingApproval && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <Clock className="h-4 w-4 text-amber-600 flex-shrink-0" />
+            <p className="text-sm text-amber-800">
+              <span className="font-semibold">Approval pending</span> — requested {timeAgo(pendingApproval.created_at)}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setShowApprovalDialog(`approve:${pendingApproval.id}`)}
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+            </button>
+            <button onClick={() => setShowApprovalDialog(`reject:${pendingApproval.id}`)}
+              className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700">
+              <XCircle className="h-3.5 w-3.5" /> Reject
+            </button>
+            <button onClick={() => setShowApprovalDialog(`rework:${pendingApproval.id}`)}
+              className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700">
+              <RotateCcw className="h-3.5 w-3.5" /> Rework
+            </button>
+            <button onClick={() => setShowApprovalDialog(`escalate:${pendingApproval.id}`)}
+              className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700">
+              <ArrowUpRight className="h-3.5 w-3.5" /> Escalate
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Content */}
@@ -187,6 +251,45 @@ export default function OrderDetail() {
             )}
           </div>
 
+          {/* Approval History */}
+          {orderApprovals.length > 0 && (
+            <div className="card p-5">
+              <h2 className="flex items-center gap-2 text-sm font-semibold uppercase text-gray-500 mb-4">
+                <Clock className="h-4 w-4" /> Approval Timeline
+              </h2>
+              <div className="relative space-y-4 pl-6 before:absolute before:left-2 before:top-2 before:h-[calc(100%-16px)] before:w-px before:bg-gray-200">
+                {orderApprovals.map((a: any, i: number) => {
+                  const colors: Record<string, string> = {
+                    pending: 'bg-amber-400',
+                    approved: 'bg-emerald-500',
+                    rejected: 'bg-red-500',
+                    rework: 'bg-orange-400',
+                    escalated: 'bg-blue-500',
+                  }
+                  return (
+                    <div key={i} className="relative">
+                      <span className={cn('absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full', colors[a.status] ?? 'bg-gray-400')} />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium capitalize', colors[a.status] ? `bg-${a.status === 'approved' ? 'emerald' : a.status === 'rejected' ? 'red' : 'amber'}-100 text-${a.status === 'approved' ? 'emerald' : a.status === 'rejected' ? 'red' : 'amber'}-700` : 'bg-gray-100 text-gray-700')}>
+                            {a.status}
+                          </span>
+                          <span className="text-xs text-gray-400">{timeAgo(a.created_at)}</span>
+                        </div>
+                        {a.decision_notes && (
+                          <p className="mt-1 text-xs text-gray-600 italic">"{a.decision_notes}"</p>
+                        )}
+                        {a.rework_instructions && (
+                          <p className="mt-1 text-xs text-amber-700">↩ {a.rework_instructions}</p>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Timestamps */}
           <div className="card p-5">
             <div className="space-y-2 text-xs">
@@ -216,6 +319,45 @@ export default function OrderDetail() {
           </div>
         </div>
       </div>
+
+      {/* Approval Action Dialog */}
+      {showApprovalDialog && (() => {
+        const [action, approvalId] = showApprovalDialog.split(':')
+        const actionColors: Record<string, string> = {
+          approve: 'bg-emerald-600 hover:bg-emerald-700',
+          reject: 'bg-red-600 hover:bg-red-700',
+          rework: 'bg-amber-600 hover:bg-amber-700',
+          escalate: 'bg-blue-600 hover:bg-blue-700',
+        }
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center">
+            <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowApprovalDialog(null)} />
+            <div className="relative z-10 w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+              <h3 className="text-lg font-semibold text-gray-900 capitalize">{action} Approval</h3>
+              <p className="mt-1 text-sm text-gray-500">
+                {action === 'rework' ? 'Describe what needs to be corrected.' : 'Add a note for this decision.'}
+              </p>
+              <textarea
+                value={approvalNotes}
+                onChange={(e) => setApprovalNotes(e.target.value)}
+                rows={3}
+                placeholder="Notes..."
+                className="input w-full mt-4 text-sm resize-none"
+              />
+              <div className="mt-4 flex justify-end gap-3">
+                <button onClick={() => setShowApprovalDialog(null)} className="btn-ghost">Cancel</button>
+                <button
+                  onClick={() => approvalMutation.mutate({ approvalId, action, notes: approvalNotes })}
+                  disabled={approvalMutation.isPending}
+                  className={cn('rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors disabled:opacity-50', actionColors[action] ?? 'bg-gray-600 hover:bg-gray-700')}
+                >
+                  {approvalMutation.isPending ? 'Processing...' : `Confirm ${action}`}
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }

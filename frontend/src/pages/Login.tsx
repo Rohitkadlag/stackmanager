@@ -4,6 +4,12 @@ import { Gem, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { authApi } from '@/api/endpoints/auth'
 import { useAuthStore } from '@/store/auth-store'
 
+const DEMO_ACCOUNTS = [
+  { label: 'Admin', email: 'admin@jewels.com', slug: 'demo-large' },
+  { label: 'Manager', email: 'manager1@jewels.com', slug: 'demo-large' },
+  { label: 'Hunter', email: 'hunter1@jewels.com', slug: 'demo-large' },
+]
+
 export default function Login() {
   const navigate = useNavigate()
   const { isAuthenticated, login } = useAuthStore()
@@ -14,6 +20,13 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const fillDemo = (acct: typeof DEMO_ACCOUNTS[number]) => {
+    setTenantSlug(acct.slug)
+    setEmail(acct.email)
+    setPassword('demo123')
+    setError('')
+  }
 
   // Redirect if already authenticated
   if (isAuthenticated) {
@@ -113,6 +126,25 @@ export default function Login() {
               <p className="mt-2 text-sm text-slate-500">
                 Sign in to your account to continue
               </p>
+            </div>
+
+            {/* Demo quick-fill */}
+            <div className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3.5">
+              <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-indigo-500">
+                Demo accounts · password: demo123
+              </p>
+              <div className="flex gap-2">
+                {DEMO_ACCOUNTS.map((acct) => (
+                  <button
+                    key={acct.label}
+                    type="button"
+                    onClick={() => fillDemo(acct)}
+                    className="flex-1 rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-100"
+                  >
+                    {acct.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">

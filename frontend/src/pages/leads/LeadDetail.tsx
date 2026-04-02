@@ -3,10 +3,11 @@ import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft, Phone, Mail, MapPin, Building2, Clock, Tag, MessageSquare,
-  Send, RefreshCw, ChevronRight,
+  Send, RefreshCw, AlertTriangle, Calendar, History, ArrowUpRight, Flag,
 } from 'lucide-react'
 import { leadsApi } from '@/api/endpoints/leads'
 import { huntersApi } from '@/api/endpoints/hunters'
+import { analyticsApi } from '@/api/endpoints/analytics'
 import type { Hunter } from '@/types'
 import StatusBadge from '@/components/shared/StatusBadge'
 import LoadingState from '@/components/shared/LoadingState'
@@ -51,12 +52,15 @@ export default function LeadDetail() {
   const { id } = useParams<{ id: string }>()
   const queryClient = useQueryClient()
   const [newStage, setNewStage] = useState('')
+  const [stageReason, setStageReason] = useState('')
   const [showReassign, setShowReassign] = useState(false)
   const [reassignHunter, setReassignHunter] = useState('')
   const [reassignReason, setReassignReason] = useState('')
   const [activityType, setActivityType] = useState('note')
   const [activitySubject, setActivitySubject] = useState('')
   const [activityBody, setActivityBody] = useState('')
+  const [nextActionDate, setNextActionDate] = useState('')
+  const [showHistory, setShowHistory] = useState(false)
 
   const { data: lead, isLoading } = useQuery({
     queryKey: ['lead', id],
@@ -71,9 +75,14 @@ export default function LeadDetail() {
   })
 
   const { data: huntersData } = useQuery({
-    queryKey: ['hunters'],
-    queryFn: () => huntersApi.list(),
-    enabled: showReassign,
+    queryKey: ['hunters-all'],
+    queryFn: () => huntersApi.list({ page_size: 100 }),
+  })
+
+  const { data: auditLogs } = useQuery({
+    queryKey: ['audit-logs', 'lead', id],
+    queryFn: () => analyticsApi.auditLogs({ entity_type: 'lead', entity_id: id }),
+    enabled: !!id && showHistory,
   })
 
   const stageMutation = useMutation({
@@ -320,55 +329,145 @@ export default function LeadDetail() {
 
         {/* Side Panel */}
         <div className="space-y-4">
-          <div className="card p-5">
-            <h3 className="text-sm font-semibold uppercase text-gray-500 mb-3">Assignment</h3>
-            {lead.assigned_hunter_id ? (
-              <div className="space-y-3">
-                <div>
-                  <p className="text-xs text-gray-500">Assigned Hunter</p>
-                  <p className="text-sm font-medium text-gray-900">{lead.assigned_hunter_id}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500">Assigned At</p>
-                  <p className="text-sm text-gray-700">{formatDateTime(lead.assigned_at)}</p>
+          {/* Stale Warning */}
+          {(() => {
+            if (!lead.updated_at || ['won','lost'].includes(lead.stage)) return null
+            const days = Math.floor((Date.now() - new Date(lead.updated_at).getTime()) / (1000*60*60*24))
+            if (days < 7) return null
+            return (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-4">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold text-amber-800">Stale Lead</p>
+                    <p className="text-xs text-amber-700 mt-0.5">No activity for {days} days. Action required.</p>
+                  </div>
                 </div>
               </div>
+            )
+          })()}
+
+          {/* Assignment */}
+          <div className="card p-5">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold uppercase text-gray-500">Assignment</h3>
+              <button onClick={() => setShowReassign(true)} className="text-xs text-indigo-600 hover:underline inline-flex items-center gap-1">
+                <RefreshCw className="h-3 w-3" /> Reassign
+              </button>
+            </div>
+            {lead.assigned_hunter_id ? (
+              <div className="space-y-2">
+                <div>
+                  <p className="text-xs text-gray-500">Assigned To</p>
+                  <p className="text-sm font-medium text-gray-900">
+                    {(huntersData?.items ?? []).find((h: Hunter) => h.id === lead.assigned_hunter_id)?.full_name || lead.assigned_hunter_id}
+                  </p>
+                </div>
+                {lead.assigned_at && (
+                  <div>
+                    <p className="text-xs text-gray-500">Assigned At</p>
+                    <p className="text-sm text-gray-700">{formatDateTime(lead.assigned_at)}</p>
+                  </div>
+                )}
+              </div>
             ) : (
-              <p className="text-sm text-amber-600 font-medium">Unassigned</p>
+              <p className="text-sm text-amber-600 font-medium flex items-center gap-1.5"><AlertTriangle className="h-3.5 w-3.5" /> Unassigned</p>
             )}
           </div>
 
+          {/* Next Action */}
           <div className="card p-5">
-            <h3 className="text-sm font-semibold uppercase text-gray-500 mb-3">SLA Tracking</h3>
-            <div className="space-y-3">
+            <h3 className="text-sm font-semibold uppercase text-gray-500 mb-3 flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5" /> Next Action
+            </h3>
+            {lead.next_action_date ? (
+              <div>
+                <p className={cn(
+                  'text-sm font-medium',
+                  new Date(lead.next_action_date) < new Date() ? 'text-red-600' : 'text-gray-900'
+                )}>
+                  {formatDate(lead.next_action_date)}
+                  {new Date(lead.next_action_date) < new Date() && (
+                    <span className="ml-1.5 text-xs text-red-500">(Overdue)</span>
+                  )}
+                </p>
+                {lead.next_action_note && <p className="text-xs text-gray-500 mt-1">{lead.next_action_note}</p>}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <input
+                  type="date"
+                  value={nextActionDate}
+                  onChange={(e) => setNextActionDate(e.target.value)}
+                  className="input w-full text-sm"
+                />
+                {nextActionDate && (
+                  <button
+                    onClick={() => leadsApi.update(id!, { next_action_date: nextActionDate }).then(() => { queryClient.invalidateQueries({ queryKey: ['lead', id] }); setNextActionDate('') })}
+                    className="btn-primary text-xs py-1.5 w-full"
+                  >
+                    Set Next Action
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* SLA Tracking */}
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold uppercase text-gray-500 mb-3 flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" /> SLA Tracking
+            </h3>
+            <div className="space-y-2">
               <div>
                 <p className="text-xs text-gray-500">Assignment SLA</p>
-                <p className="text-sm font-medium text-gray-900">
-                  {lead.assignment_sla_deadline ? formatDateTime(lead.assignment_sla_deadline) : 'N/A'}
-                </p>
+                {lead.assignment_sla_deadline ? (
+                  <p className={cn('text-sm font-medium', new Date(lead.assignment_sla_deadline) < new Date() && !lead.assigned_hunter_id ? 'text-red-600' : 'text-gray-900')}>
+                    {formatDateTime(lead.assignment_sla_deadline)}
+                  </p>
+                ) : <p className="text-sm text-gray-400">N/A</p>}
               </div>
               <div>
                 <p className="text-xs text-gray-500">First Response SLA</p>
-                <p className="text-sm font-medium text-gray-900">
-                  {lead.first_response_sla_deadline ? formatDateTime(lead.first_response_sla_deadline) : 'N/A'}
-                </p>
+                {lead.first_response_sla_deadline ? (
+                  <p className={cn('text-sm font-medium', new Date(lead.first_response_sla_deadline) < new Date() && !lead.first_responded_at ? 'text-red-600' : 'text-gray-900')}>
+                    {formatDateTime(lead.first_response_sla_deadline)}
+                  </p>
+                ) : <p className="text-sm text-gray-400">N/A</p>}
               </div>
               {lead.first_responded_at && (
                 <div>
-                  <p className="text-xs text-gray-500">First Response</p>
-                  <p className="text-sm text-emerald-600 font-medium">
-                    {formatDateTime(lead.first_responded_at)}
-                  </p>
+                  <p className="text-xs text-gray-500">First Response ✓</p>
+                  <p className="text-sm text-emerald-600 font-medium">{formatDateTime(lead.first_responded_at)}</p>
                 </div>
               )}
             </div>
           </div>
 
+          {/* Escalation / Flags */}
+          <div className="card p-5">
+            <h3 className="text-sm font-semibold uppercase text-gray-500 mb-3 flex items-center gap-1.5">
+              <Flag className="h-3.5 w-3.5" /> Flags
+            </h3>
+            <div className="space-y-1.5">
+              {lead.duplicate_flag && (
+                <span className="flex items-center gap-1.5 text-xs text-orange-700 font-medium"><AlertTriangle className="h-3 w-3" /> Possible Duplicate</span>
+              )}
+              {lead.escalation_flag && (
+                <span className="flex items-center gap-1.5 text-xs text-red-700 font-medium"><ArrowUpRight className="h-3 w-3" /> Escalated</span>
+              )}
+              {!lead.duplicate_flag && !lead.escalation_flag && (
+                <p className="text-xs text-gray-400">No active flags</p>
+              )}
+            </div>
+          </div>
+
+          {/* Tags */}
           {lead.tags?.length > 0 && (
             <div className="card p-5">
               <h3 className="text-sm font-semibold uppercase text-gray-500 mb-3">Tags</h3>
               <div className="flex flex-wrap gap-1.5">
-                {lead.tags.map((t) => (
+                {lead.tags.map((t: string) => (
                   <span key={t} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700">
                     <Tag className="h-3 w-3" /> {t}
                   </span>
@@ -376,6 +475,32 @@ export default function LeadDetail() {
               </div>
             </div>
           )}
+
+          {/* Ownership History */}
+          <div className="card p-5">
+            <button
+              onClick={() => setShowHistory((v) => !v)}
+              className="flex items-center justify-between w-full"
+            >
+              <h3 className="text-sm font-semibold uppercase text-gray-500 flex items-center gap-1.5">
+                <History className="h-3.5 w-3.5" /> Ownership History
+              </h3>
+              <span className="text-xs text-indigo-600">{showHistory ? 'Hide' : 'Show'}</span>
+            </button>
+            {showHistory && (
+              <div className="mt-3 space-y-2">
+                {(auditLogs?.items ?? []).filter((l: any) => ['assign', 'reassign'].includes(l.action)).length === 0 ? (
+                  <p className="text-xs text-gray-400">No ownership changes recorded</p>
+                ) : (
+                  (auditLogs?.items ?? []).filter((l: any) => ['assign', 'reassign'].includes(l.action)).map((l: any) => (
+                    <div key={l.id} className="text-xs text-gray-600">
+                      <span className="font-medium capitalize">{l.action}</span> · {timeAgo(l.created_at)}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
